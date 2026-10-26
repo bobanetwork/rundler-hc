@@ -1,5 +1,6 @@
 import os
 from web3 import Web3
+from jsonrpclib import config
 from jsonrpclib.SimpleJSONRPCServer import SimpleJSONRPCServer, SimpleJSONRPCRequestHandler
 
 from add_sub_2.add_sub_2_offchain import offchain_addsub2
@@ -11,6 +12,8 @@ from verify_captcha.captcha_offchain import offchain_verifycaptcha
 from auction_system.auction_system_offchain import offchain_auction
 from sports_betting.sports_betting_offchain import offchain_sports_betting
 from rainfall_insurance.rainfall_insurance_offchain import offchain_getrainfall
+
+config.use_jsonclass = False
 
 PORT = int(os.environ['OC_LISTEN_PORT'])
 assert PORT != 0
