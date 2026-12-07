@@ -14,7 +14,6 @@
 use std::{fs::File, io::BufReader};
 
 use anyhow::Context;
-use aws_config::BehaviorVersion;
 use serde::de::DeserializeOwned;
 
 /// Reads and deserializes a JSON config file from a local path or an S3 bucket.
@@ -45,7 +44,7 @@ async fn get_s3_json_config<T>(path: &str) -> anyhow::Result<T>
 where
     T: DeserializeOwned,
 {
-    let config = aws_config::load_defaults(BehaviorVersion::v2026_01_12()).await;
+    let config = rundler_signer::aws_sdk_config().await;
     let client = aws_sdk_s3::Client::new(&config);
 
     let (bucket, key) = sscanf::sscanf!(path, "s3://{}/{}", String, String)

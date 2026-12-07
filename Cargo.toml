@@ -73,7 +73,9 @@ reth-tasks = { git = "https://github.com/paradigmxyz/reth.git", tag = "v1.4.7" }
 anyhow = "1.0.89"
 async-trait = "0.1.83"
 auto_impl = "1.2.0"
-aws-config = { version = "1.5.6", default-features = false, features = ["rt-tokio", "rustls"] }
+# No default HTTPS client: AWS clients use the rustls 0.23 + ring client built in rundler-signer.
+aws-config = { version = "1.8", default-features = false, features = ["rt-tokio"] }
+aws-smithy-http-client = { version = "1.1", default-features = false, features = ["rustls-ring"] }
 cargo-husky = { version = "1", default-features = false, features = ["user-hooks"] }
 const-hex = "1.12.0"
 futures = "0.3.30"

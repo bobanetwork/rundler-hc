@@ -30,6 +30,7 @@ use secrecy::SecretString;
 
 mod aws;
 use aws::LockingKmsSigner;
+pub use aws::aws_sdk_config;
 
 mod error;
 use alloy_primitives::U256;

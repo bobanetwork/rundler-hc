@@ -18,26 +18,38 @@ use alloy_network::{EthereumWallet, TxSigner};
 use alloy_primitives::{Address, Signature};
 use alloy_signer_aws::AwsSigner;
 use anyhow::Context;
-use aws_config::{BehaviorVersion, Region};
-use aws_smithy_runtime::client::http::hyper_014::HyperClientBuilder;
+use aws_config::{BehaviorVersion, Region, SdkConfig};
+use aws_smithy_http_client::{
+    Builder as AwsHttpClientBuilder,
+    tls::{Provider as TlsProvider, rustls_provider::CryptoMode},
+};
 use rslock::{Lock, LockGuard, LockManager};
 use rundler_task::TaskSpawner;
 use tokio::{sync::oneshot, time::sleep};
 
 use crate::Result;
 
-async fn kms_config(kms_url: String, kms_region: String) -> aws_config::SdkConfig {
-    let mut builder = aws_config::load_defaults(BehaviorVersion::v2026_01_12())
+/// Loads the default AWS SDK config (region, credentials chain, etc.) with an
+/// HTTPS client built on rustls 0.23 + ring, the same TLS stack the rest of
+/// Rundler uses. All AWS clients (KMS, S3, and the credential providers such
+/// as STS/IMDS) go through this client.
+pub async fn aws_sdk_config() -> SdkConfig {
+    let http_client = AwsHttpClientBuilder::new()
+        .tls_provider(TlsProvider::Rustls(CryptoMode::Ring))
+        .build_https();
+    aws_config::defaults(BehaviorVersion::v2026_01_12())
+        .http_client(http_client)
+        .load()
         .await
-        .into_builder();
+}
+
+async fn kms_config(kms_url: String, kms_region: String) -> SdkConfig {
+    let mut builder = aws_sdk_config().await.into_builder();
     if !kms_region.is_empty() {
         builder.set_region(Region::new(kms_region));
     }
     if !kms_url.is_empty() {
-        let http_client = HyperClientBuilder::new().build_https();
-        builder
-            .set_endpoint_url(Some(kms_url))
-            .set_http_client(Some(http_client));
+        builder.set_endpoint_url(Some(kms_url));
     }
 
     builder.build()
@@ -64,7 +76,7 @@ pub(crate) async fn create_wallet_from_key_ids(
 }
 
 pub(crate) async fn create_signer_from_key_id(key_id: String, chain_id: u64) -> Result<AwsSigner> {
-    let config = aws_config::load_defaults(BehaviorVersion::v2026_01_12()).await;
+    let config = aws_sdk_config().await;
     let client = aws_sdk_kms::Client::new(&config);
     Ok(
         AwsSigner::new(client.clone(), key_id.to_string(), Some(chain_id))
@@ -106,19 +118,7 @@ impl LockingKmsSigner {
         kms_url: String,
         kms_region: String,
     ) -> Result<Self> {
-        let mut builder = aws_config::load_defaults(BehaviorVersion::v2026_01_12())
-            .await
-            .into_builder();
-        if !kms_region.is_empty() {
-            builder.set_region(Region::new(kms_region));
-        }
-        if !kms_url.is_empty() {
-            let http_client = HyperClientBuilder::new().build_https();
-            builder
-                .set_endpoint_url(Some(kms_url))
-                .set_http_client(Some(http_client));
-        }
-        let config = builder.build();
+        let config = kms_config(kms_url, kms_region).await;
 
         let client = aws_sdk_kms::Client::new(&config);
 
